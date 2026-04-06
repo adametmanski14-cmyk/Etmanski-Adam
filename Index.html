@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Mój Rodowód 6</title>
+<style>
+body { font-family: Arial; padding: 20px; background:#f5f5f5; }
+input, select, button { margin:5px; padding:8px; }
+.person { margin:10px 0; padding:10px; border:1px solid #ccc; background:white; }
+img { max-width:60px; display:block; }
+canvas { border:1px solid #000; margin-top:20px; background:white; }
+#app { display:none; }
+</style>
+</head>
+<<div id="login">
+<h2>Wprowadź hasło</h2>
+<input type="password" id="passwordInput" placeholder="Hasło">
+<button onclick="checkPassword()">Zaloguj</button>
+<p id="loginMsg" style="color:red;"></p>
+</div>
+<div id="login">
+<h2>Wprowadź hasło</h2>
+<input type="password" id="passwordInput" placeholder="Hasło">
+<button onclick="checkPassword()">Zaloguj</button>
+<p id="loginMsg" style="color:red;"></p>
+</div>
+<div id="app">
+<h2 id="title">Mój Rodowód</h2>
+<h3>Dodaj osobę</h3>
+<input id="name" placeholder="Imię">
+<input id="date" type="date">
+<input id="photo" type="file" accept="image/*">
+<h3>Lista osób</h3>
+<div id="list"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const APP_PASSWORD="TwojeHaslo123"; // <-- ustaw swoje hasło tutaj
+let people=JSON.parse(localStorage.getItem("people")||"[]");
+let lang="pl";
+
+const login=document.getElementById("login");
+const app=document.getElementById("app");
+const loginMsg=document.getElementById("loginMsg");
+const nameInput=document.getElementById("name");
+const dateInput=document.getElementById("date");
+const photo=document.getElementById("photo");
+const parentSelect=document.getElementById("parent");
+const partnerSelect=document.getElementById("partner");
+const list=document.getElementById("list");
+const tree=document.getElementById("tree");
+const ctx=tree.getContext("2d");
+
+function checkPassword(){
+  if(passwordInput.value===APP_PASSWORD){
+    login.style.display="none";
+    app.style.display="block";
+    render();
+  } else {
+    loginMsg.innerText=lang==="pl"?"Błędne hasło":"Wrong password";
+  }
+}
+
+function save(){localStorage.setItem("people",JSON.stringify(people));}
+function setLang(l){lang=l; render();}
+function addPerson(){
+  const name=nameInput.value; const date=dateInput.value;
+  const parent=parentSelect.value; const partner=partnerSelect.value;
+  const file=photo.files[0];
+  if(!name) return;
+  const add=(photoData=null)=>{
+    people.push({id:Date.now(),name,date,parent,partner,photo:photoData});
+    save(); render();
+  };
+  if(file){
+    const r=new FileReader();
+    r.onload=e=>add(e.target.result);
+    r.readAsDataURL(file);
+  } else add();
+}
+function deletePerson(id){people=people.filter(p=>p.id!=id); save(); render();}
+function backup(){
+  const blob=new Blob([JSON.stringify(people)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="rodowod_backup.json";
+  a.click();
+}
+function restore(e){
+  const file=e.target.files[0];
+  const r=new FileReader();
+  r.onload=function(){people=JSON.parse(r.result); save(); render();}
+  r.readAsText(file);
+}
+
+function drawTree(){
+  ctx.clearRect(0,0,tree.width,tree.height);
+  people.forEach((p,i)=>{
+    let x=20+(i%2)*180;
+    let y=30+Math.floor(i/2)*100;
+    ctx.strokeRect(x,y,140,30);
+    ctx.fillText(p.name,x+5,y+20);
+    if(p.parent){
+      let pi=people.findIndex(x=>x.id==p.parent);
+      if(pi>=0){let px=20+(pi%2)*180; let py=30+Math.floor(pi/2)*100;
+      ctx.beginPath(); ctx.moveTo(px+70,py+30); ctx.lineTo(x+70,y); ctx.stroke();}
+    }
+    if(p.partner){
+      let pi=people.findIndex(x=>x.id==p.partner);
+      if(pi>=0){let px=20+(pi%2)*180; let py=30+Math.floor(pi/2)*100;
+      ctx.beginPath(); ctx.moveTo(px+140,py+15); ctx.lineTo(x,y+15); ctx.stroke();}
+    }
+    if(p.photo){
+      const img=new Image();
+      img.src=p.photo;
+      img.onload=()=>ctx.drawImage(img,x,y-40,40,40);
+    }
+  });
+}
+
+function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF();
+  pdf.text("Mój Rodowód",10,10);
+  people.forEach((p,i)=>pdf.text(`${p.name} (${p.date||"-"})`,10,20+i*10));
+  pdf.save("rodowod.pdf");
+}
+
+function render(){
+  list.innerHTML=""; parentSelect.innerHTML='<option value="">Rodzic</option>';
+  partnerSelect.innerHTML='<option value="">Partner</option>';
+  people.forEach(p=>{
+    parentSelect.innerHTML+=`<option value="${p.id}">${p.name}</option>`;
+    partnerSelect.innerHTML+=`<option value="${p.id}">${p.name}</option>`;
+    let img=p.photo?`<img src="${p.photo}">`:"";
+    list.innerHTML+=`<div class="person">${img}${p.name} (${p.date||"-"}) <button onclick="deletePerson(${p.id})">❌</button></div>`;
+  });
+  drawTree();
+  document.getElementById("title").innerText = lang==="pl"?"Mój Rodowód":"My Family Tree";
+}
+render();
+</script>
+</body>
+</html>
+:::
